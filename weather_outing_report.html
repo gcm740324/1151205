@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台灣天氣即時回報｜外出注意看板</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #263349;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+      --warn-bg: rgba(245, 158, 11, 0.15);
+      --warn-border: #f59e0b;
+      --warn-text: #fcd34d;
+      --danger-bg: rgba(239, 68, 68, 0.15);
+      --danger-border: #ef4444;
+      --danger-text: #fca5a5;
+      --safe-bg: rgba(16, 185, 129, 0.15);
+      --safe-border: #10b981;
+      --safe-text: #6ee7b7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+
+    .title-group h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-group p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 4px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    select, button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    select:focus, button:hover {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 600;
+      border: none;
+    }
+
+    button.primary:hover {
+      background: #7dd3fc;
+    }
+
+    /* 主焦點縣市卡片 */
+    .featured-section {
+      margin-bottom: 28px;
+    }
+
+    .featured-card {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid var(--accent);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+    }
+
+    .featured-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .city-name {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .update-badge {
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+
+    /* 外出注意橫幅 */
+    .advice-box {
+      padding: 16px 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      border-left: 5px solid;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .advice-box.safe {
+      background: var(--safe-bg);
+      border-color: var(--safe-border);
+    }
+    .advice-box.safe .advice-title { color: var(--safe-text); }
+
+    .advice-box.warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+    .advice-box.warn .advice-title { color: var(--warn-text); }
+
+    .advice-box.danger {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+    }
+    .advice-box.danger .advice-title { color: var(--danger-text); }
+
+    .advice-title {
+      font-weight: 700;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .advice-list {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .advice-tag {
+      background: rgba(0, 0, 0, 0.25);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    /* 三時段預報網格 */
+    .periods-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .period-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .period-time {
+      font-size: 0.85rem;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .period-wx {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .period-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .period-stats span strong {
+      color: var(--text);
+    }
+
+    /* 全台縣市總覽 */
+    .section-title {
+      font-size: 1.25rem;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      border-radius: 20px;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 600;
+      border-color: var(--accent);
+    }
+
+    .all-cities-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+    }
+
+    .mini-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mini-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      background: var(--card-hover);
+    }
+
+    .mini-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .mini-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mini-city {
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    .mini-temp {
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .mini-wx {
+      font-size: 0.9rem;
+      color: #e2e8f0;
+    }
+
+    .mini-alert {
+      font-size: 0.8rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      display: inline-block;
+    }
+
+    .mini-alert.safe { background: var(--safe-bg); color: var(--safe-text); }
+    .mini-alert.warn { background: var(--warn-bg); color: var(--warn-text); }
+    .mini-alert.danger { background: var(--danger-bg); color: var(--danger-text); }
+
+    .loading, .error-msg {
+      text-align: center;
+      padding: 40px;
+      background: var(--card);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .error-msg {
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>🌤️ 天氣即時回報｜外出注意看板</h1>
+        <p id="dataset-desc">資料來源：中央氣象署 36 小時天氣預報 (F-C0032-001)</p>
+      </div>
+      <div class="controls">
+        <select id="city-select" aria-label="選擇縣市">
+          <option value="">載入縣市中...</option>
+        </select>
+        <button class="primary" id="refresh-btn">🔄 立即更新</button>
+      </div>
+    </header>
+
+    <main id="app">
+      <div class="loading">⏳ 正在向中央氣象署擷取最新天氣資料...</div>
+    </main>
+  </div>
+
+  <script>
+    const API_URL = "https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001?Authorization=CWA-CFF95A6C-D943-4D49-9F7E-85EA3F31E249";
+
+    const REGIONS = {
+      "全部": null,
+      "北部": ["基隆市", "臺北市", "新北市", "桃園市", "新竹市", "新竹縣", "宜蘭縣"],
+      "中部": ["苗栗縣", "臺中市", "彰化縣", "南投縣", "雲林縣"],
+      "南部": ["嘉義市", "嘉義縣", "臺南市", "高雄市", "屏東縣"],
+      "東部": ["花蓮縣", "臺東縣"],
+      "離島": ["澎湖縣", "金門縣", "連江縣"]
+    };
+
+    let weatherData = [];
+    let selectedCity = localStorage.getItem("cwa_selected_city") || "臺中市";
+    let activeRegion = "全部";
+    let lastFetchTime = "";
+
+    function getWeatherIcon(wx) {
+      if (wx.includes("雷")) return "⛈️";
+      if (wx.includes("雨")) return "🌧️";
+      if (wx.includes("晴") && wx.includes("雲")) return "⛅";
+      if (wx.includes("晴")) return "☀️";
+      if (wx.includes("陰")) return "☁️";
+      if (wx.includes("雲")) return "🌥️";
+      if (wx.includes("霧")) return "🌫️";
+      return "🌤️";
+    }
+
+    function formatTimeRange(startStr, endStr) {
+      const start = new Date(startStr.replace(" ", "T"));
+      const end = new Date(endStr.replace(" ", "T"));
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${start.getMonth() + 1}/${start.getDate()} ${pad(start.getHours())}:00 ~ ${pad(end.getHours())}:00`;
+    }
+
+    // 智慧分析外出注意事項
+    function generateOutingAdvice(periods) {
+      const current = periods[0];
+      const next = periods[1] || current;
+
+      const pop = parseInt(current.PoP, 10);
+      const nextPop = parseInt(next.PoP, 10);
+      const maxPop = Math.max(pop, nextPop);
+
+      const minT = parseInt(current.MinT, 10);
+      const maxT = parseInt(current.MaxT, 10);
+      const tempDiff = maxT - minT;
+      const wx = current.Wx + " " + next.Wx;
+
+      let level = "safe"; // safe | warn | danger
+      const tips = [];
+
+      // 降雨評估
+      if (maxPop >= 70 || wx.includes("雷") || wx.includes("大雨") || wx.includes("豪雨")) {
+        level = "danger";
+        tips.push(`☔ 高機率降雨 (${maxPop}%)，務必攜帶雨具、注意行車視線與路面濕滑`);
+      } else if (maxPop >= 30 || wx.includes("雨")) {
+        if (level !== "danger") level = "warn";
+        tips.push(`🌂 降雨機率 ${maxPop}%，建議隨身攜帶折疊傘備用`);
+      } else {
+        tips.push(`☀️ 降雨機率低 (${maxPop}%)，天氣相對穩定`);
+      }
+
+      // 氣溫與穿著評估
+      if (minT <= 14) {
+        level = "danger";
+        tips.push(`🧣 低溫特報等級 (${minT}°C)，外出務必穿著防風保暖厚外套`);
+      } else if (minT <= 18) {
+        if (level !== "danger") level = "warn";
+        tips.push(`🧥 早晚偏涼 (${minT}°C)，建議採洋蔥式穿法並加件外套`);
+      } else if (maxT >= 32) {
+        if (level !== "danger") level = "warn";
+        tips.push(`🥵 高溫炎熱 (${maxT}°C)，注意防曬並多補充水分預防中暑`);
+      }
+
+      // 日夜溫差評估
+      if (tempDiff >= 8) {
+        if (level !== "danger") level = "warn";
+        tips.push(`🌡️ 溫差達 ${tempDiff}°C，早出晚歸請留意保暖`);
+      }
+
+      // 體感舒適度與特殊天氣
+      if (current.CI.includes("悶熱")) {
+        tips.push("💦 體感偏悶熱，建議穿著透氣排汗衣物");
+      } else if (current.CI.includes("寒冷") || current.CI.includes("稍有寒意")) {
+        tips.push(`🌬️ 體感「${current.CI}」，騎車通勤請加強防風`);
+      }
+
+      if (wx.includes("霧")) {
+        if (level !== "danger") level = "warn";
+        tips.push("🌫️ 局部有霧，行車請開霧燈並保持安全車距");
+      }
+
+      const titles = {
+        safe: "✅ 適合外出｜天候舒適穩定",
+        warn: "⚠️ 外出留意｜請備妥對應裝備",
+        danger: "🚨 外出警戒｜天候變化劇烈請多加小心"
+      };
+
+      return {
+        level,
+        title: titles[level],
+        tips,
+        shortBadge: level === "danger" ? "🚨 外出警戒" : level === "warn" ? "⚠️ 留意天候" : "✅ 適合外出"
+      };
+    }
+
+    function parseCwaData(rawJson) {
+      const locations = rawJson.records.location;
+      return locations.map((loc) => {
+        const elMap = {};
+        loc.weatherElement.forEach((el) => {
+          elMap[el.elementName] = el.time;
+        });
+
+        const periods = [0, 1, 2].map((idx) => ({
+          startTime: elMap.Wx[idx].startTime,
+          endTime: elMap.Wx[idx].endTime,
+          Wx: elMap.Wx[idx].parameter.parameterName,
+          PoP: elMap.PoP[idx].parameter.parameterName,
+          MinT: elMap.MinT[idx].parameter.parameterName,
+          MaxT: elMap.MaxT[idx].parameter.parameterName,
+          CI: elMap.CI[idx].parameter.parameterName
+        }));
+
+        return {
+          name: loc.locationName,
+          periods,
+          advice: generateOutingAdvice(periods)
+        };
+      });
+    }
+
+    function renderApp() {
+      const app = document.getElementById("app");
+      const currentCityObj = weatherData.find((c) => c.name === selectedCity) || weatherData[0];
+
+      const filteredCities = activeRegion === "全部"
+        ? weatherData
+        : weatherData.filter((c) => REGIONS[activeRegion].includes(c.name));
+
+      app.innerHTML = `
+        <section class="featured-section">
+          <div class="featured-card">
+            <div class="featured-header">
+              <div>
+                <div class="city-name">${getWeatherIcon(currentCityObj.periods[0].Wx)} ${currentCityObj.name}</div>
+                <div style="color: var(--muted); font-size: 0.95rem; margin-top: 4px;">
+                  目前預報：${currentCityObj.periods[0].Wx} ｜ 氣溫 ${currentCityObj.periods[0].MinT}°C ~ ${currentCityObj.periods[0].MaxT}°C ｜ 降雨機率 ${currentCityObj.periods[0].PoP}%
+                </div>
+              </div>
+              <div class="update-badge">最後同步：${lastFetchTime}</div>
+            </div>
+
+            <div class="advice-box ${currentCityObj.advice.level}">
+              <div class="advice-title">${currentCityObj.advice.title}</div>
+              <ul class="advice-list">
+                ${currentCityObj.advice.tips.map((t) => `<li class="advice-tag">${t}</li>`).join("")}
+              </ul>
+            </div>
+
+            <div class="periods-grid">
+              ${currentCityObj.periods.map((p, i) => `
+                <div class="period-card">
+                  <div class="period-time">${i === 0 ? "📍 近期時段" : i === 1 ? "🕒 下一時段" : "📅 後續時段"}（${formatTimeRange(p.startTime, p.endTime)}）</div>
+                  <div class="period-wx">${getWeatherIcon(p.Wx)} ${p.Wx}</div>
+                  <div class="period-stats">
+                    <span>🌡️ 溫度：<strong>${p.MinT}° ~ ${p.MaxT}°C</strong></span>
+                    <span>☔ 降雨：<strong>${p.PoP}%</strong></span>
+                    <span style="grid-column: span 2;">😊 體感：<strong>${p.CI}</strong></span>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-title">
+            <span>🗺️ 全台各縣市即時概況（點擊切換焦點）</span>
+          </div>
+          <div class="filter-tabs">
+            ${Object.keys(REGIONS).map((region) => `
+              <button class="tab-btn ${activeRegion === region ? "active" : ""}" onclick="setRegion('${region}')">${region}</button>
+            `).join("")}
+          </div>
+          <div class="all-cities-grid">
+            ${filteredCities.map((city) => {
+              const p0 = city.periods[0];
+              return `
+                <div class="mini-card ${city.name === selectedCity ? "selected" : ""}" onclick="selectCity('${city.name}')">
+                  <div>
+                    <div class="mini-top">
+                      <span class="mini-city">${getWeatherIcon(p0.Wx)} ${city.name}</span>
+                      <span class="mini-temp">${p0.MinT}°~${p0.MaxT}°C</span>
+                    </div>
+                    <div class="mini-wx" style="margin-top: 6px;">${p0.Wx} · 降雨 ${p0.PoP}%</div>
+                  </div>
+                  <div>
+                    <span class="mini-alert ${city.advice.level}">${city.advice.shortBadge}</span>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </section>
+      `;
+    }
+
+    function populateSelect() {
+      const select = document.getElementById("city-select");
+      select.innerHTML = weatherData
+        .map((c) => `<option value="${c.name}" ${c.name === selectedCity ? "selected" : ""}>${c.name}</option>`)
+        .join("");
+    }
+
+    window.selectCity = function(cityName) {
+      selectedCity = cityName;
+      localStorage.setItem("cwa_selected_city", cityName);
+      document.getElementById("city-select").value = cityName;
+      renderApp();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.setRegion = function(region) {
+      activeRegion = region;
+      renderApp();
+    };
+
+    async function fetchWeather() {
+      const app = document.getElementById("app");
+      app.innerHTML = `<div class="loading">⏳ 正在向中央氣象署擷取最新天氣資料...</div>`;
+      try {
+        const res = await fetch(API_URL);
+        if (!res.ok) throw new Error(`HTTP 錯誤狀態碼: ${res.status}`);
+        const json = await res.json();
+        if (json.success !== "true") throw new Error("API 回傳狀態異常");
+
+        document.getElementById("dataset-desc").textContent = `資料來源：中央氣象署 ${json.records.datasetDescription} (F-C0032-001)`;
+        weatherData = parseCwaData(json);
+        const now = new Date();
+        lastFetchTime = now.toLocaleTimeString("zh-TW", { hour12: false });
+
+        populateSelect();
+        renderApp();
+      } catch (err) {
+        app.innerHTML = `
+          <div class="error-msg">
+            <h3>⚠️ 無法取得氣象資料</h3>
+            <p style="margin-top: 8px;">錯誤訊息：${err.message}</p>
+            <p style="margin-top: 8px; font-size: 0.85rem; color: var(--muted);">請確認網路連線狀態，或稍後點擊右上角「立即更新」重試。</p>
+          </div>
+        `;
+      }
+    }
+
+    document.getElementById("city-select").addEventListener("change", (e) => {
+      selectCity(e.target.value);
+    });
+
+    document.getElementById("refresh-btn").addEventListener("click", fetchWeather);
+
+    // 啟動載入
+    fetchWeather();
+  </script>
+</body>
+</html>
