@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>台灣天氣即時回報｜外出注意看板</title>
+  <title>台灣天氣即時回報｜單車騎乘與外出注意看板</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -12,6 +12,7 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --bike-accent: #a78bfa;
       --border: #334155;
       --warn-bg: rgba(245, 158, 11, 0.15);
       --warn-border: #f59e0b;
@@ -39,7 +40,7 @@
     }
 
     .container {
-      max-width: 1100px;
+      max-width: 1120px;
       margin: 0 auto;
     }
 
@@ -138,15 +139,27 @@
       border-radius: 20px;
     }
 
-    /* 外出注意橫幅 */
+    /* 雙欄注意橫幅（一般外出 vs 單車騎乘） */
+    .advice-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 820px) {
+      .advice-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .advice-box {
       padding: 16px 20px;
       border-radius: 12px;
-      margin-bottom: 20px;
       border-left: 5px solid;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
 
     .advice-box.safe {
@@ -169,24 +182,80 @@
 
     .advice-title {
       font-weight: 700;
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
+    }
+
+    .mode-pill {
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text);
+      font-weight: 600;
+      white-space: nowrap;
     }
 
     .advice-list {
       list-style: none;
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+      flex-direction: column;
+      gap: 6px;
     }
 
     .advice-tag {
       background: rgba(0, 0, 0, 0.25);
-      padding: 5px 12px;
+      padding: 6px 12px;
       border-radius: 6px;
       font-size: 0.9rem;
+    }
+
+    /* 單車騎乘風寒與裝備換算條 */
+    .cycling-metrics-bar {
+      background: rgba(167, 139, 250, 0.1);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .metric-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .metric-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .metric-val {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #ddd6fe;
+    }
+
+    .speed-selector {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .speed-selector select {
+      padding: 5px 10px;
+      font-size: 0.85rem;
+      border-color: rgba(167, 139, 250, 0.5);
     }
 
     /* 三時段預報網格 */
@@ -231,6 +300,14 @@
       color: var(--text);
     }
 
+    .period-bike-note {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.85rem;
+      color: #c4b5fd;
+    }
+
     /* 全台縣市總覽 */
     .section-title {
       font-size: 1.25rem;
@@ -262,7 +339,7 @@
 
     .all-cities-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
       gap: 14px;
     }
 
@@ -311,9 +388,15 @@
       color: #e2e8f0;
     }
 
+    .mini-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
     .mini-alert {
-      font-size: 0.8rem;
-      padding: 4px 8px;
+      font-size: 0.78rem;
+      padding: 3px 8px;
       border-radius: 6px;
       display: inline-block;
     }
@@ -340,7 +423,7 @@
   <div class="container">
     <header>
       <div class="title-group">
-        <h1>🌤️ 天氣即時回報｜外出注意看板</h1>
+        <h1>🚴 天氣即時回報｜外出與單車騎乘注意看板</h1>
         <p id="dataset-desc">資料來源：中央氣象署 36 小時天氣預報 (F-C0032-001)</p>
       </div>
       <div class="controls">
@@ -368,8 +451,15 @@
       "離島": ["澎湖縣", "金門縣", "連江縣"]
     };
 
+    // 沿海或季風強風好發縣市（用於東北季風/風阻加權提醒）
+    const WINDY_COASTAL_CITIES = [
+      "桃園市", "新竹市", "新竹縣", "苗栗縣", "臺中市", "彰化縣", "雲林縣",
+      "嘉義縣", "臺南市", "屏東縣", "宜蘭縣", "澎湖縣", "金門縣", "連江縣"
+    ];
+
     let weatherData = [];
     let selectedCity = localStorage.getItem("cwa_selected_city") || "臺中市";
+    let cruiseSpeedKmh = parseInt(localStorage.getItem("cwa_bike_speed") || "25", 10);
     let activeRegion = "全部";
     let lastFetchTime = "";
 
@@ -391,8 +481,27 @@
       return `${start.getMonth() + 1}/${start.getDate()} ${pad(start.getHours())}:00 ~ ${pad(end.getHours())}:00`;
     }
 
-    // 智慧分析外出注意事項
-    function generateOutingAdvice(periods) {
+    /**
+     * 計算單車騎乘風寒體感溫度 (North American / UK Wind Chill 公式)
+     * 當氣溫 <= 18°C 時，騎乘相對風速會顯著拉低體感溫度；氣溫較高時則評估高溫熱衰竭與迎風乾燥效應
+     */
+    function calcCyclingWindChill(tempC, speedKmh, isCoastalWindy) {
+      // 若處於沿海/季風區，假設額外環境風速約 12 km/h 疊加逆風/側風效應
+      const effectiveWindKmh = speedKmh + (isCoastalWindy ? 12 : 5);
+      if (tempC <= 18 && effectiveWindKmh > 4.8) {
+        const vPow = Math.pow(effectiveWindKmh, 0.16);
+        const wc = 13.12 + 0.6215 * tempC - 11.37 * vPow + 0.3965 * tempC * vPow;
+        return Math.round(wc * 10) / 10;
+      }
+      // 氣溫介於 19~24°C 時，迎風蒸發冷卻約降低 1.5~2.5°C 體感
+      if (tempC <= 24) {
+        return Math.round((tempC - (effectiveWindKmh * 0.07)) * 10) / 10;
+      }
+      return tempC;
+    }
+
+    // 智慧分析：一般外出注意事項
+    function generateGeneralOutingAdvice(periods) {
       const current = periods[0];
       const next = periods[1] || current;
 
@@ -405,10 +514,9 @@
       const tempDiff = maxT - minT;
       const wx = current.Wx + " " + next.Wx;
 
-      let level = "safe"; // safe | warn | danger
+      let level = "safe";
       const tips = [];
 
-      // 降雨評估
       if (maxPop >= 70 || wx.includes("雷") || wx.includes("大雨") || wx.includes("豪雨")) {
         level = "danger";
         tips.push(`☔ 高機率降雨 (${maxPop}%)，務必攜帶雨具、注意行車視線與路面濕滑`);
@@ -419,29 +527,20 @@
         tips.push(`☀️ 降雨機率低 (${maxPop}%)，天氣相對穩定`);
       }
 
-      // 氣溫與穿著評估
       if (minT <= 14) {
         level = "danger";
-        tips.push(`🧣 低溫特報等級 (${minT}°C)，外出務必穿著防風保暖厚外套`);
+        tips.push(`🧣 低溫寒冷 (${minT}°C)，外出務必穿著防風保暖厚外套`);
       } else if (minT <= 18) {
         if (level !== "danger") level = "warn";
         tips.push(`🧥 早晚偏涼 (${minT}°C)，建議採洋蔥式穿法並加件外套`);
       } else if (maxT >= 32) {
         if (level !== "danger") level = "warn";
-        tips.push(`🥵 高溫炎熱 (${maxT}°C)，注意防曬並多補充水分預防中暑`);
+        tips.push(`🥵 高溫炎熱 (${maxT}°C)，注意防曬並多補充水分`);
       }
 
-      // 日夜溫差評估
       if (tempDiff >= 8) {
         if (level !== "danger") level = "warn";
         tips.push(`🌡️ 溫差達 ${tempDiff}°C，早出晚歸請留意保暖`);
-      }
-
-      // 體感舒適度與特殊天氣
-      if (current.CI.includes("悶熱")) {
-        tips.push("💦 體感偏悶熱，建議穿著透氣排汗衣物");
-      } else if (current.CI.includes("寒冷") || current.CI.includes("稍有寒意")) {
-        tips.push(`🌬️ 體感「${current.CI}」，騎車通勤請加強防風`);
       }
 
       if (wx.includes("霧")) {
@@ -452,14 +551,113 @@
       const titles = {
         safe: "✅ 適合外出｜天候舒適穩定",
         warn: "⚠️ 外出留意｜請備妥對應裝備",
-        danger: "🚨 外出警戒｜天候變化劇烈請多加小心"
+        danger: "🚨 外出警戒｜天候變化劇烈"
       };
+
+      return { level, title: titles[level], tips };
+    }
+
+    // 智慧分析：單車與戶外騎乘專屬風寒與舒適度評估
+    function generateCyclingAdvice(periods, cityName, speedKmh) {
+      const p0 = periods[0];
+      const p1 = periods[1] || p0;
+
+      const pop0 = parseInt(p0.PoP, 10);
+      const pop1 = parseInt(p1.PoP, 10);
+      const maxPop = Math.max(pop0, pop1);
+
+      const minT = parseInt(p0.MinT, 10);
+      const maxT = parseInt(p0.MaxT, 10);
+      const tempDiff = maxT - minT;
+      const wxAll = p0.Wx + " " + p1.Wx;
+      const isCoastalWindy = WINDY_COASTAL_CITIES.includes(cityName);
+
+      // 計算最低溫與最高溫時的騎乘風寒體感
+      const minWindChill = calcCyclingWindChill(minT, speedKmh, isCoastalWindy);
+      const maxWindChill = calcCyclingWindChill(maxT, speedKmh, isCoastalWindy);
+      const chillDrop = Math.round((minT - minWindChill) * 10) / 10;
+
+      let level = "safe";
+      const tips = [];
+      let kitAdvice = "";
+
+      // 1. 路面濕滑與能見度（單車安全第一順位）
+      if (wxAll.includes("雷") || wxAll.includes("大雨") || wxAll.includes("豪雨") || maxPop >= 70) {
+        level = "danger";
+        tips.push(`🚫 路滑與視線極差（降雨機率 ${maxPop}%），公路車胎抓地力大幅下降，強烈建議改為室內訓練台或延後出團`);
+      } else if (maxPop >= 40 || wxAll.includes("雨")) {
+        level = "warn";
+        tips.push(`🌧️ 後半段可能轉雨（${maxPop}%），建議降胎壓 5~10 psi 增加抓地力、避開標線與鐵蓋，並開啟前後警示燈`);
+      } else if (wxAll.includes("霧")) {
+        level = "warn";
+        tips.push(`🌫️ 晨間或山區易有濃霧，請務必開啟高亮度前燈與紅光尾燈，並配戴透明/增光風鏡`);
+      }
+
+      // 2. 騎乘風寒效應與分層穿搭建議
+      if (minWindChill <= 10) {
+        level = "danger";
+        kitAdvice = "防風刷毛長袖車衣 + 防風背心/風衣 + 長指保暖手套 + 頭巾/耳罩";
+        tips.push(`🥶 極強風寒效應！均速 ${speedKmh} km/h 下體感僅約 ${minWindChill}°C（比氣溫低 ${chillDrop}°C），下坡或逆風極易失溫，請加強核心與指尖保暖`);
+      } else if (minWindChill <= 15) {
+        if (level !== "danger") level = "warn";
+        kitAdvice = "短袖車衣 + 袖套/腿套 + 輕薄防風背心（下坡必穿）";
+        tips.push(`🌬️ 迎風偏冷（體感約 ${minWindChill}°C，風寒降溫 ${chillDrop}°C），爬坡出汗後若直接下坡極易著涼，建議隨身攜帶防風背心`);
+      } else if (minT >= 16 && maxT <= 26 && maxPop < 30) {
+        kitAdvice = "短袖排汗車衣 + 車褲（可視個人體質加輕薄袖套防曬）";
+        tips.push(`🚴 黃金騎乘溫度！迎風體感約 ${minWindChill}°C ~ ${maxWindChill}°C，體感乾爽舒適，非常適合長距離團練或拉強度`);
+      } else if (maxT >= 30 || p0.CI.includes("悶熱")) {
+        if (level !== "danger") level = "warn";
+        kitAdvice = "超輕量高透氣網眼車衣 + 防曬袖套 + 電解質水壺 ×2";
+        tips.push(`🔥 高溫悶熱警示（最高 ${maxT}°C，${p0.CI}），長爬坡時風阻冷卻不足，每 15~20 分鐘務必補水並補充電解質防抽筋`);
+      } else {
+        kitAdvice = "短袖車衣 + 輕薄風衣備用";
+        tips.push(`🌤️ 騎乘體感約 ${minWindChill}°C ~ ${maxWindChill}°C，整體舒適，注意補水節奏即可`);
+      }
+
+      // 3. 溫差與側風提醒
+      if (tempDiff >= 7) {
+        if (level !== "danger") level = "warn";
+        tips.push(`📉 時段溫差達 ${tempDiff}°C，清晨集合與中午返程溫差大，建議穿著「可穿脫式袖套＋防風背心」彈性調節`);
+      }
+
+      if (isCoastalWindy && (minT <= 22)) {
+        tips.push(`🚩 ${cityName}屬空曠／沿海季風敏感區，騎乘時側風與逆風風阻較明顯，集團騎乘請保持安全車距、握穩下把`);
+      }
+
+      const titles = {
+        safe: "🟢 單車最佳騎乘窗口",
+        warn: "🟡 騎乘留意風寒／裝備",
+        danger: "🔴 單車高風險警戒"
+      };
+
+      const shortBadges = {
+        safe: "🚴 適合騎車",
+        warn: "🚴 留意風寒/裝備",
+        danger: "🚫 不建議騎乘"
+      };
+
+      // 為三時段卡片產生各自簡評
+      const periodNotes = periods.map((p) => {
+        const pMin = parseInt(p.MinT, 10);
+        const pMax = parseInt(p.MaxT, 10);
+        const pPop = parseInt(p.PoP, 10);
+        const pChill = calcCyclingWindChill(pMin, speedKmh, isCoastalWindy);
+        if (pPop >= 60 || p.Wx.includes("雨")) return `⚠️ 降雨 ${pPop}% 路面易濕滑，慎防打滑`;
+        if (pChill <= 14) return `🥶 騎乘風寒體感約 ${pChill}°C，務必加防風層`;
+        if (pMax >= 31) return `🥵 高溫 ${pMax}°C 易熱衰竭，每小時補水 600ml+`;
+        return `✨ 騎乘風寒體感 ${pChill}°~${pMax}°C，舒適好騎`;
+      });
 
       return {
         level,
         title: titles[level],
+        shortBadge: shortBadges[level],
         tips,
-        shortBadge: level === "danger" ? "🚨 外出警戒" : level === "warn" ? "⚠️ 留意天候" : "✅ 適合外出"
+        minWindChill,
+        maxWindChill,
+        chillDrop,
+        kitAdvice,
+        periodNotes
       };
     }
 
@@ -484,14 +682,24 @@
         return {
           name: loc.locationName,
           periods,
-          advice: generateOutingAdvice(periods)
+          generalAdvice: generateGeneralOutingAdvice(periods),
+          cyclingAdvice: generateCyclingAdvice(periods, loc.locationName, cruiseSpeedKmh)
         };
       });
+    }
+
+    function recalculateAllCycling() {
+      weatherData = weatherData.map((city) => ({
+        ...city,
+        cyclingAdvice: generateCyclingAdvice(city.periods, city.name, cruiseSpeedKmh)
+      }));
     }
 
     function renderApp() {
       const app = document.getElementById("app");
       const currentCityObj = weatherData.find((c) => c.name === selectedCity) || weatherData[0];
+      const bike = currentCityObj.cyclingAdvice;
+      const gen = currentCityObj.generalAdvice;
 
       const filteredCities = activeRegion === "全部"
         ? weatherData
@@ -510,23 +718,61 @@
               <div class="update-badge">最後同步：${lastFetchTime}</div>
             </div>
 
-            <div class="advice-box ${currentCityObj.advice.level}">
-              <div class="advice-title">${currentCityObj.advice.title}</div>
-              <ul class="advice-list">
-                ${currentCityObj.advice.tips.map((t) => `<li class="advice-tag">${t}</li>`).join("")}
-              </ul>
+            <!-- 單車風寒與裝備指標列 -->
+            <div class="cycling-metrics-bar">
+              <div class="metric-item">
+                <span class="metric-label">🌬️ 騎乘風寒體感區間</span>
+                <span class="metric-val">${bike.minWindChill}°C ~ ${bike.maxWindChill}°C ${bike.chillDrop > 0 ? `(迎風降溫 -${bike.chillDrop}°C)` : ""}</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">👕 建議單車穿著配置</span>
+                <span class="metric-val" style="font-size: 0.95rem; color: #f8fafc;">${bike.kitAdvice}</span>
+              </div>
+              <div class="speed-selector">
+                <label for="speed-select">🚴 巡航均速：</label>
+                <select id="speed-select" onchange="updateBikeSpeed(this.value)">
+                  <option value="18" ${cruiseSpeedKmh === 18 ? "selected" : ""}>18 km/h（休閒慢騎）</option>
+                  <option value="25" ${cruiseSpeedKmh === 25 ? "selected" : ""}>25 km/h（一般團騎）</option>
+                  <option value="32" ${cruiseSpeedKmh === 32 ? "selected" : ""}>32 km/h（公路車拉強度）</option>
+                </select>
+              </div>
             </div>
 
+            <!-- 雙欄提示：單車專屬 vs 一般外出 -->
+            <div class="advice-grid">
+              <div class="advice-box ${bike.level}">
+                <div class="advice-title">
+                  <span>${bike.title}</span>
+                  <span class="mode-pill">單車／戶外騎乘評估</span>
+                </div>
+                <ul class="advice-list">
+                  ${bike.tips.map((t) => `<li class="advice-tag">${t}</li>`).join("")}
+                </ul>
+              </div>
+
+              <div class="advice-box ${gen.level}">
+                <div class="advice-title">
+                  <span>${gen.title}</span>
+                  <span class="mode-pill">一般通勤／步行外出</span>
+                </div>
+                <ul class="advice-list">
+                  ${gen.tips.map((t) => `<li class="advice-tag">${t}</li>`).join("")}
+                </ul>
+              </div>
+            </div>
+
+            <!-- 三時段預報 -->
             <div class="periods-grid">
               ${currentCityObj.periods.map((p, i) => `
                 <div class="period-card">
                   <div class="period-time">${i === 0 ? "📍 近期時段" : i === 1 ? "🕒 下一時段" : "📅 後續時段"}（${formatTimeRange(p.startTime, p.endTime)}）</div>
                   <div class="period-wx">${getWeatherIcon(p.Wx)} ${p.Wx}</div>
                   <div class="period-stats">
-                    <span>🌡️ 溫度：<strong>${p.MinT}° ~ ${p.MaxT}°C</strong></span>
+                    <span>🌡️ 氣溫：<strong>${p.MinT}° ~ ${p.MaxT}°C</strong></span>
                     <span>☔ 降雨：<strong>${p.PoP}%</strong></span>
-                    <span style="grid-column: span 2;">😊 體感：<strong>${p.CI}</strong></span>
+                    <span style="grid-column: span 2;">😊 氣象局體感：<strong>${p.CI}</strong></span>
                   </div>
+                  <div class="period-bike-note">${bike.periodNotes[i]}</div>
                 </div>
               `).join("")}
             </div>
@@ -535,7 +781,7 @@
 
         <section>
           <div class="section-title">
-            <span>🗺️ 全台各縣市即時概況（點擊切換焦點）</span>
+            <span>🗺️ 全台各縣市騎乘與外出概況（點擊切換焦點）</span>
           </div>
           <div class="filter-tabs">
             ${Object.keys(REGIONS).map((region) => `
@@ -552,10 +798,10 @@
                       <span class="mini-city">${getWeatherIcon(p0.Wx)} ${city.name}</span>
                       <span class="mini-temp">${p0.MinT}°~${p0.MaxT}°C</span>
                     </div>
-                    <div class="mini-wx" style="margin-top: 6px;">${p0.Wx} · 降雨 ${p0.PoP}%</div>
+                    <div class="mini-wx" style="margin-top: 6px;">${p0.Wx} · 降雨 ${p0.PoP}% · 騎乘體感 ${city.cyclingAdvice.minWindChill}°C</div>
                   </div>
-                  <div>
-                    <span class="mini-alert ${city.advice.level}">${city.advice.shortBadge}</span>
+                  <div class="mini-badges">
+                    <span class="mini-alert ${city.cyclingAdvice.level}">${city.cyclingAdvice.shortBadge}</span>
                   </div>
                 </div>
               `;
@@ -578,6 +824,13 @@
       document.getElementById("city-select").value = cityName;
       renderApp();
       window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.updateBikeSpeed = function(newSpeed) {
+      cruiseSpeedKmh = parseInt(newSpeed, 10);
+      localStorage.setItem("cwa_bike_speed", String(cruiseSpeedKmh));
+      recalculateAllCycling();
+      renderApp();
     };
 
     window.setRegion = function(region) {
